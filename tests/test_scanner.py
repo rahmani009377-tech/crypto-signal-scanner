@@ -52,6 +52,26 @@ class ScannerTests(unittest.TestCase):
         ]
         self.assertEqual([x["symbol"] for x in scanner.build_signals(rows, "SPOT", self.now)], ["CLEANUSDT"])
 
+    def test_candidates_prioritize_liquidity_over_larger_24h_move(self):
+        rows = [
+            {"symbol": "PUMPUSDT", "lastPrice": "1", "priceChangePercent": "17", "quoteVolume": "4000000"},
+            {"symbol": "LIQUIDUSDT", "lastPrice": "1", "priceChangePercent": "5", "quoteVolume": "12000000"},
+        ]
+        result = scanner.build_signals(rows, "SPOT", self.now)
+        self.assertEqual([item["symbol"] for item in result], ["LIQUIDUSDT", "PUMPUSDT"])
+
+    def test_bearish_context_does_not_consume_spot_deep_scan_slots(self):
+        candidates = [
+            self.candidate("BUYUSDT", volume_usdt=5_000_000),
+            self.candidate("DOWNUSDT", direction="BEARISH", volume_usdt=50_000_000),
+        ]
+        with patch.object(scanner, "get_multi_timeframe_trends", return_value=bullish_trends()) as mocked:
+            results, confirmed = scanner.confirm_spot_signals(candidates)
+        self.assertEqual(mocked.call_count, 1)
+        bearish = next(item for item in results if item["symbol"] == "DOWNUSDT")
+        self.assertEqual(bearish["confirmation_status"], "BEARISH_CONTEXT_NOT_SCANNED_SPOT_ONLY")
+        self.assertEqual([item["symbol"] for item in confirmed], ["BUYUSDT"])
+
     def test_candidate_expiry_is_15_minutes(self):
         rows = [{"symbol": "UPUSDT", "lastPrice": "2", "priceChangePercent": "5", "quoteVolume": "3000000"}]
         item = scanner.build_signals(rows, "SPOT", self.now)[0]
