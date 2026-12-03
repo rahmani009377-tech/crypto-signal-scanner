@@ -27,7 +27,8 @@ permissions:
 
 concurrency:
   group: android-apk-main
-  cancel-in-progress: true
+  # Queue a newer APK build instead of cancelling an in-progress build.
+  cancel-in-progress: false
 
 jobs:
   build:
