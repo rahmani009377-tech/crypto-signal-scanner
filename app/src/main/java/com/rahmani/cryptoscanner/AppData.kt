@@ -106,11 +106,11 @@ object AppPrefs {
     fun setScanIntervalMinutes(context: Context, value: Int) {
         prefs(context).edit().putInt("scan_interval_minutes", value.coerceIn(15, 60)).apply()
     }
-    fun minVolumeMillions(context: Context) = prefs(context).getFloat("min_volume", 1.0f)
+    fun minVolumeMillions(context: Context) = prefs(context).getFloat("min_volume", 3.0f)
     fun setMinVolumeMillions(context: Context, value: Float) {
         prefs(context).edit().putFloat("min_volume", value).apply()
     }
-    fun minChangePct(context: Context) = prefs(context).getFloat("min_change", 5.0f)
+    fun minChangePct(context: Context) = prefs(context).getFloat("min_change", 3.0f)
     fun setMinChangePct(context: Context, value: Float) {
         prefs(context).edit().putFloat("min_change", value).apply()
     }
