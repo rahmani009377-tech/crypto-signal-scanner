@@ -9,9 +9,9 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        // Use a distinct package so the new build can be installed alongside
-        // any existing build, even if the older APK was signed differently.
-        applicationId = "com.rahmani.cryptoscanner.next"
+        // Use a fresh package ID to avoid signature conflicts with previously installed
+        // debug builds. This installs alongside older app variants.
+        applicationId = "com.rahmani.cryptoscanner.next2"
         minSdk = 26
         targetSdk = 34
         versionCode = 2
