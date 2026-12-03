@@ -165,11 +165,12 @@ def build_signals(data, market_type, now):
         except (ValueError, KeyError, TypeError):
             continue
 
-    # For spot trading, prioritize bullish candidates before bearish avoid-buy context.
-    # Within each direction, sort by the magnitude of the 24-hour move.
+    # For spot trading, prioritize bullish candidates and liquidity.
+    # A large 24h move alone must not crowd out more liquid setups.
     results.sort(
         key=lambda item: (
             item["direction"] != "BULLISH",
+            -item["volume_usdt"],
             -abs(item["change_24h"]),
         )
     )
@@ -308,17 +309,24 @@ def calculate_quality_score(signal, trends):
 def confirm_spot_signals(candidates):
     """Deep-check the ten strongest candidates across eight closed-candle timeframes."""
     confirmed = []
-    ranked_candidates = sorted(
-        candidates,
+    # This is a spot-buy scanner: bearish context is useful as a market statistic,
+    # but it must not consume one of the ten expensive deep-scan slots.
+    ranked_bullish = sorted(
+        (item for item in candidates if item.get("direction") == "BULLISH"),
         key=lambda item: (
-            item.get("direction") != "BULLISH",
             -float(item.get("volume_usdt", 0.0)),
             -abs(float(item.get("change_24h", 0.0))),
         ),
     )
-    deep_scan_symbols = {item.get("symbol") for item in ranked_candidates[:MAX_CANDIDATES_FOR_DEEP_SCAN]}
+    deep_scan_symbols = {
+        item.get("symbol") for item in ranked_bullish[:MAX_CANDIDATES_FOR_DEEP_SCAN]
+    }
 
     for signal in candidates:
+        if signal.get("direction") != "BULLISH":
+            signal["status"] = "CANDIDATE_NOT_CONFIRMED"
+            signal["confirmation_status"] = "BEARISH_CONTEXT_NOT_SCANNED_SPOT_ONLY"
+            continue
         if signal.get("symbol") not in deep_scan_symbols:
             signal["status"] = "CANDIDATE_NOT_CONFIRMED"
             signal["confirmation_status"] = "NOT_IN_TOP_10"
