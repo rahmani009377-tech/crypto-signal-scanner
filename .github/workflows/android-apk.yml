@@ -1,42 +1,35 @@
-# Build trigger: verify the Android APK workflow runs on main.
-name: Build Android APK
+name: Build Android Release APK
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "app/**"
-      - "settings.gradle.kts"
-      - "build.gradle.kts"
-      - "gradle.properties"
-      - ".github/workflows/android-apk.yml"
-  pull_request:
-    branches:
-      - main
-    paths:
-      - "app/**"
-      - "settings.gradle.kts"
-      - "build.gradle.kts"
-      - "gradle.properties"
-      - ".github/workflows/android-apk.yml"
   workflow_dispatch:
+  push:
+    tags:
+      - "v*"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
-  group: android-apk-main
-  # Queue a newer APK build instead of cancelling an in-progress build.
+  group: android-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify scanner source and unit tests
+        run: |
+          python -m py_compile scanner.py
+          python -m unittest discover -s tests -v
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -54,18 +47,68 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Check scanner source imports
+      - name: Prepare stable Android signing key
+        env:
+          ANDROID_SIGNING_BUNDLE_BASE64: ${{ secrets.ANDROID_SIGNING_BUNDLE_BASE64 }}
         run: |
-          grep -q '^import java.util.Locale$' app/src/main/java/com/rahmani/cryptoscanner/ScannerEngine.kt
-          echo "Locale import check passed."
+          if [ -z "$ANDROID_SIGNING_BUNDLE_BASE64" ]; then
+            echo "::error::Add the ANDROID_SIGNING_BUNDLE_BASE64 repository Actions secret before building."
+            exit 1
+          fi
+          python - <<'PY'
+          import base64
+          import json
+          import os
+          from pathlib import Path
 
-      - name: Build debug APK
-        run: gradle assembleDebug
+          bundle = json.loads(base64.b64decode(os.environ["ANDROID_SIGNING_BUNDLE_BASE64"], validate=True))
+          signing_dir = Path("android-signing")
+          signing_dir.mkdir(exist_ok=True)
+          keystore = signing_dir / "rahmani-release.p12"
+          keystore.write_bytes(base64.b64decode(bundle["keystore_base64"], validate=True))
+
+          values = {
+              "ANDROID_KEYSTORE_FILE": str(keystore.resolve()),
+              "ANDROID_KEYSTORE_PASSWORD": bundle["store_password"],
+              "ANDROID_KEY_ALIAS": bundle["key_alias"],
+              "ANDROID_KEY_PASSWORD": bundle["key_password"],
+          }
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
+              for key, value in values.items():
+                  env_file.write(f"{key}={value}\n")
+          print("Stable signing key prepared.")
+          PY
+
+      - name: Build signed release APK
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Verify APK signature and package
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.rahmani.cryptoscanner.next3'"
 
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: rahmani-crypto-scanner-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: rahmani-crypto-scanner-v1.0.3-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 90
+
+      - name: Publish APK on GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0.3' }}
+          name: Rahmani Crypto Scanner v1.0.3
+          target_commitish: main
+          body: |
+            Signed Android release APK.
+
+            This release installs alongside the older .next2 app so its existing installation and local data are not removed. Future .next3 updates use the same protected signing key.
+          files: app/build/outputs/apk/release/app-release.apk
+          overwrite_files: true
+          draft: false
+          prerelease: false
+          make_latest: true
