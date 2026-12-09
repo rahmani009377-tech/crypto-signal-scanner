@@ -21,6 +21,12 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
+      - name: Read Android version
+        run: |
+          APP_VERSION=$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)"/\1/p' app/build.gradle.kts)
+          test -n "$APP_VERSION"
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -92,7 +98,7 @@ jobs:
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: rahmani-crypto-scanner-v1.0.3-release-apk
+          name: rahmani-crypto-scanner-v${{ env.APP_VERSION }}-release-apk
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 90
@@ -100,13 +106,13 @@ jobs:
       - name: Publish APK on GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0.3' }}
-          name: Rahmani Crypto Scanner v1.0.3
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', env.APP_VERSION) }}
+          name: Rahmani Crypto Scanner v${{ env.APP_VERSION }}
           target_commitish: main
           body: |
             Signed Android release APK.
 
-            This release installs alongside the older .next2 app so its existing installation and local data are not removed. Future .next3 updates use the same protected signing key.
+            This release installs alongside the older .next2 app so its existing installation and local data are not removed. Future .next3 updates use the same protected signing key. The new app starts with its own settings; the old app's local settings remain in the old installation.
           files: app/build/outputs/apk/release/app-release.apk
           overwrite_files: true
           draft: false
