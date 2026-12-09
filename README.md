@@ -35,15 +35,21 @@ python -m unittest discover -s tests -v
 - Stop-loss and target levels are volatility-based estimates. Gaps, slippage, fees, spread, and rapid moves can change realized results.
 - A large 24-hour move may already be exhausted. Confirm liquidity, current price, and expiry before considering a trade.
 
-
 ## Android app
 
-The Android project is in the repository root `app/`. The Android app's on-device notifications are independent of Telegram; no bot or Telegram token is required. It provides a Persian dashboard, manual spot scan, on-device market filtering, eight-timeframe confirmation (15m through 1d), up to three ranked bullish setup cards, entry/stop-loss/take-profit estimates, an in-app background-scan toggle, local-notification toggle, and adjustable 24-hour volume/change filters.
+The supported Android project is in the repository root `app/`. It provides a Persian dashboard, manual Binance spot scan, adjustable volume/change filters, eight-timeframe confirmation (15m through 1d), up to three ranked bullish setup cards, Fibonacci context, entry/stop-loss/take-profit estimates, WorkManager background scanning, and local notifications.
 
-### Build and install
-1. Open the repository's **Actions** page and select **Build Android APK**.
-2. Wait for the build to finish successfully.
-3. Open the completed run, scroll to **Artifacts**, and download `rahmani-crypto-scanner-debug-apk`.
-4. Extract the ZIP and install `app-debug.apk` on the Android phone.
+### Version 1.0.3 installation and future updates
+
+The previous `.next2` package was signed by a temporary GitHub runner key that is no longer available. Android cannot update that package with a newly generated signing key. To preserve the existing installation and its local data, version 1.0.3 uses the new package ID `com.rahmani.cryptoscanner.next3` and installs alongside the older app; it does not uninstall or erase it.
+
+A stable signing key is used for the new `.next3` update line. Before the first release build:
+1. Download the signing bundle generated for this project and copy its complete text.
+2. In GitHub, open **Settings → Secrets and variables → Actions → New repository secret**.
+3. Set the name to `ANDROID_SIGNING_BUNDLE_BASE64` and paste the complete text as its value. Do not commit or share this signing bundle.
+4. Open **Actions → Build Android Release APK → Run workflow**.
+5. When the workflow succeeds, download `app-release.apk` from the run's **Artifacts**, or use the permanent APK asset on the GitHub Releases page.
+
+Future `.next3` builds must keep this same repository secret. To publish a later version, increase `versionCode` and `versionName` in `app/build.gradle.kts`, then run the release workflow or push a matching `v*` tag.
 
 Android background scheduling is managed by WorkManager. Android may delay background work, and periodic background scans have a minimum interval of 15 minutes; exact five-minute background scans cannot be guaranteed by Android. The app reads public Binance market data and does not place orders or require Binance credentials. Signal levels are estimates, not guarantees.
