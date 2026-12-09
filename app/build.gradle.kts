@@ -4,18 +4,41 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_FILE")
+val releaseKeystorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+val releaseKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
+val releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+
 android {
     namespace = "com.rahmani.cryptoscanner"
     compileSdk = 35
 
     defaultConfig {
-        // Use a fresh package ID to avoid signature conflicts with previously installed
-        // debug builds. This installs alongside older app variants.
-        applicationId = "com.rahmani.cryptoscanner.next2"
+        // The previous .next2 package was signed by a temporary GitHub runner key.
+        // Keep that installed app and its data untouched; .next3 is the stable update line.
+        applicationId = "com.rahmani.cryptoscanner.next3"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.0.2"
+        versionCode = 3
+        versionName = "1.0.3"
+    }
+
+    signingConfigs {
+        create("release") {
+            if (!releaseKeystorePath.isNullOrBlank()) {
+                storeFile = file(releaseKeystorePath)
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
     }
 
     buildFeatures {
