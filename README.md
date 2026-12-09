@@ -41,7 +41,7 @@ The supported Android project is in the repository root `app/`. It provides a Pe
 
 ### Version 1.0.3 installation and future updates
 
-The previous `.next2` package was signed by a temporary GitHub runner key that is no longer available. Android cannot update that package with a newly generated signing key. To preserve the existing installation and its local data, version 1.0.3 uses the new package ID `com.rahmani.cryptoscanner.next3` and installs alongside the older app; it does not uninstall or erase it.
+The previous `.next2` package was signed by a temporary GitHub runner key that is no longer available. Android cannot update that package with a newly generated signing key. To preserve the existing installation and its local data, version 1.0.3 uses the new package ID `com.rahmani.cryptoscanner.next3` and installs alongside the older app; it does not uninstall or erase it. The new app has its own local settings and starts separately; settings are not copied automatically from the old app.
 
 A stable signing key is used for the new `.next3` update line. Before the first release build:
 1. Download the signing bundle generated for this project and copy its complete text.
