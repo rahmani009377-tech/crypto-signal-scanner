@@ -67,7 +67,9 @@ jobs:
           import os
           from pathlib import Path
 
-          bundle = json.loads(base64.b64decode(os.environ["ANDROID_SIGNING_BUNDLE_BASE64"], validate=True))
+          encoded_bundle = "".join(os.environ["ANDROID_SIGNING_BUNDLE_BASE64"].split())
+          encoded_bundle += "=" * (-len(encoded_bundle) % 4)
+          bundle = json.loads(base64.b64decode(encoded_bundle, validate=True))
           signing_dir = Path("android-signing")
           signing_dir.mkdir(exist_ok=True)
           keystore = signing_dir / "rahmani-release.p12"
